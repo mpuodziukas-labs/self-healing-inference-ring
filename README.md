@@ -1,8 +1,8 @@
 # self-healing-inference-ring
 
-A two-node local inference cluster went down every hour and flapped under load with nobody awake to fix it.
-
 Proves: self-healing reliability engineering for a local inference cluster. Verify in 60 s with `./run.sh` (or `make proof`).
+
+A two-node local inference cluster went down every hour and flapped under load with nobody awake to fix it.
 
 ## Business problem
 
