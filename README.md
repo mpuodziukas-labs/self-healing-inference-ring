@@ -15,7 +15,7 @@ python3 -m pip install pytest
 ./run.sh
 ```
 
-`run.sh` runs three steps and exits 0 only if all pass: `evaluate.py` (each class without and with its fix), `pytest` (36 tests), and `mutants.py` (14 mutants, each removes one fix in a scratch copy). On a laptop it takes about 15 seconds.
+`run.sh` runs three steps and exits 0 only if all pass: `evaluate.py` (each class without and with its fix), `pytest` (64 tests), and `mutants.py` (25 mutants, each removes one fix in a scratch copy). On a laptop it takes about 15 seconds.
 
 ## The four classes
 
@@ -25,6 +25,22 @@ python3 -m pip install pytest
 | Probe collision | Two health probers shared a server that answers one request at a time. One got an empty reply and reported RED on a healthy cluster. | An `mkdir` mutex plus a shared receipt. A receipt is trusted only when it is fresh, ok and matched to the same ident. A negative receipt is never trusted. Busy is reported as BUSY, never RED. | `healring/probe.py` |
 | Heavy jobs overlap | Builds and lint runs on the master starved its heartbeat, so the other node started an election. | One machine-wide lock with stale takeover (dead pid), a wait for low load, and exit 75 when the wait runs out. | `healring/heavylock.py` |
 | Unprompted election | An election with no restart before it is the signal that something else went wrong, but a plain election alert also fires after every normal restart. | A log detector that is RED on an election with no restart marker in the 120 s before it, and RED on an empty log. | `healring/election.py` |
+
+## Nine more classes in the ring simulation
+
+`healring/ring.py` is a small deterministic ring (master, worker, link, placement, a ledger of verdict rows) and a `Healer`. Each class is a scenario with a binary oracle. `Healer(fixed=False)` is the healer as it behaved before the fix; the tests require its oracle to fail and the fixed healer's to pass, and `evaluate.py` injects each class 200 times at random.
+
+| Class | Correct response (the oracle) |
+|---|---|
+| c1 master death on malformed gossip | The master restarts within 30 s, every good message is still processed, zero reboots. |
+| c2 probe collision | Two probes at once: one GREEN, the other BUSY. Never RED. |
+| c3 heavy job re-election | One heavy job at a time, the others get BUSY, zero elections. |
+| c4 placement thrash | Placement attempts back off (gaps grow), stop after three, one owner action. |
+| c5 transport dead | No single-node fallback. RED with cause "link down" and one owner action. |
+| c6 worker GPU wedge | The worker is parked, zero placements, one owner action. |
+| c7 interpreter split-brain | Only a verdict from the production interpreter counts. An operator-shell verdict alone is UNKNOWN. |
+| c8 busy filed as red | A timeout is UNKNOWN. UNKNOWN adds nothing to the failure budget or the success streak. |
+| c9 red without cause | Every RED row carries a cause. `lint` flags a cause-less RED and an empty ledger. |
 
 ## Results
 
@@ -36,6 +52,20 @@ Output of `python3 evaluate.py`. The "without the fix" column runs the buggy ver
 | probe collision | GREEN+RED, 2 requests | GREEN+GREEN, 1 request |
 | two heavy jobs | 2 run at once | 1 runs, the other exits 75; free lock runs rc 0 |
 | unprompted election | 1/3 fixtures right | 3/3 fixtures right |
+
+Random injection, 200 runs per class (random sizes and orders, seed 20261006), correct responses out of 200.
+
+| class | without the fix | with the fix |
+|---|---|---|
+| c1_master_death_on_malformed_gossip | 0/200 | 200/200 |
+| c2_probe_collision | 0/200 | 200/200 |
+| c3_heavy_job_reelection | 0/200 | 200/200 |
+| c4_placement_thrash | 0/200 | 200/200 |
+| c5_transport_dead | 0/200 | 200/200 |
+| c6_worker_gpu_wedge | 0/200 | 200/200 |
+| c7_interpreter_split_brain | 0/200 | 200/200 |
+| c8_busy_filed_as_red | 0/200 | 200/200 |
+| c9_red_without_cause | 0/200 | 200/200 |
 
 ## Exact output of `./run.sh`
 
@@ -49,9 +79,23 @@ The pytest line also prints a run time, which differs per machine and is left ou
 | two heavy jobs | 2 run at once | 1 runs, the other exits 75; free lock runs rc 0 |
 | unprompted election | 1/3 fixtures right | 3/3 fixtures right |
 
-36 passed
+Random injection, 200 runs per class (random sizes and orders, seed 20261006), correct responses out of 200.
 
-control 4/4 test files pass unmodified
+| class | without the fix | with the fix |
+|---|---|---|
+| c1_master_death_on_malformed_gossip | 0/200 | 200/200 |
+| c2_probe_collision | 0/200 | 200/200 |
+| c3_heavy_job_reelection | 0/200 | 200/200 |
+| c4_placement_thrash | 0/200 | 200/200 |
+| c5_transport_dead | 0/200 | 200/200 |
+| c6_worker_gpu_wedge | 0/200 | 200/200 |
+| c7_interpreter_split_brain | 0/200 | 200/200 |
+| c8_busy_filed_as_red | 0/200 | 200/200 |
+| c9_red_without_cause | 0/200 | 200/200 |
+
+2 failed, 62 passed
+
+control 5/5 test files pass unmodified
 RED  poison: let the error escape
 RED  poison: drop without the sender
 RED  probe: no mutex
@@ -66,7 +110,18 @@ RED  heavy: ignore load
 RED  election: empty log is green
 RED  election: no window
 RED  election: any restart ever excuses
-mutants killed 14/14
+RED  ring c1: supervisor never restarts the master
+RED  ring c2: second probe not held back
+RED  ring c3: no heavy-run lock
+RED  ring c4: placement never gives up
+RED  ring c4: no backoff
+RED  ring c5: single-node fallback kept
+RED  ring c6: wedged worker not parked
+RED  ring c7: operator-shell verdict trusted
+RED  ring c8: timeout filed as RED
+RED  ring c9: RED filed without its cause
+RED  ring c9: lint calls an empty ledger clean
+mutants killed 25/25
 ```
 
 ## Mutants
@@ -86,6 +141,7 @@ This code is a clean-room reproduction written for this repo. The production fix
 5. The link between load and elections is a hypothesis. The load-wait in the heavy-job lock is a mitigation, and this repo does not prove that load causes elections.
 6. The fixtures are three small log files. The tests prove the logic and the boundary cases, not detection quality on real logs.
 7. Thread timing in the collision tests is controlled with an event, so the tests are deterministic, but a real server collides at arbitrary moments.
+8. The ring simulation (`healring/ring.py`) is a model with no GPU, no link and no processes. Its nine oracles say what the correct response is, not that a real ring gives it. The random injection varies sizes and orders, not real timings, so its N/N figures show the oracle is met on every run, not a failure rate.
 
 ## Files
 
@@ -94,9 +150,10 @@ healring/poison.py      receive loop, buggy and fixed
 healring/probe.py       mkdir mutex, receipt, one-request server, buggy and fixed prober
 healring/heavylock.py   machine-wide lock with stale takeover, load wait, exit 75
 healring/election.py    unprompted-election detector, buggy and fixed
+healring/ring.py        deterministic two-node ring, the healer, nine failure-class scenarios, the sweep
 evaluate.py             the before and after table
 mutants.py              the mutation check
-tests/                  36 tests and three log fixtures
+tests/                  64 tests and three log fixtures
 run.sh, Makefile        the one command
 ```
 

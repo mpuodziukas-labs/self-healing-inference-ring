@@ -2,9 +2,10 @@
 import asyncio, json, os, pathlib, sys, tempfile, threading
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from healring import election, heavylock, poison, probe
+from healring import election, heavylock, poison, probe, ring
 
 OK = [sys.executable, "-c", "pass"]
+SWEEP_N, SWEEP_SEED = 200, 20261006
 
 
 def poison_row():
@@ -82,6 +83,10 @@ def results():
     rows = [poison_row(), probe_row(), heavy_row(), election_row()]
     out = ["| failure class | without the fix | with the fix |", "|---|---|---|"]
     out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
+    out += ["", f"Random injection, {SWEEP_N} runs per class (random sizes and orders, seed {SWEEP_SEED}), correct responses out of {SWEEP_N}.", "",
+            "| class | without the fix | with the fix |", "|---|---|---|"]
+    before, after = ring.sweep(SWEEP_N, SWEEP_SEED, False), ring.sweep(SWEEP_N, SWEEP_SEED, True)
+    out += [f"| {k} | {before[k]}/{SWEEP_N} | {after[k]}/{SWEEP_N} |" for k in ring.CLASSES]
     return "\n".join(out)
 
 

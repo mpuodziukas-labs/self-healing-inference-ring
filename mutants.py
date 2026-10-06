@@ -17,6 +17,17 @@ MUTANTS = [
     ("election: empty log is green", "healring/election.py", 'return "RED", []                                # no evidence', 'return "GREEN", []                                # no evidence', "tests/test_election.py"),
     ("election: no window", "healring/election.py", "0 <= (ts - r).total_seconds() <= window", "0 <= (ts - r).total_seconds()", "tests/test_election.py"),
     ("election: any restart ever excuses", "healring/election.py", "0 <= (ts - r).total_seconds() <= window", "True", "tests/test_election.py"),
+    ("ring c1: supervisor never restarts the master", "healring/ring.py", "r.master_down_s, r.master_up = RESTART_S, True", "r.master_down_s, r.master_up = RESTART_S, False", "tests/test_ring.py"),
+    ("ring c2: second probe not held back", "healring/ring.py", "            if r.gpu_users:\n                return BUSY", "            if False:\n                return BUSY", "tests/test_ring.py"),
+    ("ring c3: no heavy-run lock", "healring/ring.py", "if self.fixed and r.heavy:", "if self.fixed and False:", "tests/test_ring.py"),
+    ("ring c4: placement never gives up", "healring/ring.py", "if self.attempts >= MAX_PLACE:", "if False:", "tests/test_ring.py"),
+    ("ring c4: no backoff", "healring/ring.py", "self.next_at = t + 2 ** self.attempts", "self.next_at = t + 1", "tests/test_ring.py"),
+    ("ring c5: single-node fallback kept", "healring/ring.py", "            if not self.fixed:\n                r.mode", "            if True:\n                r.mode", "tests/test_ring.py"),
+    ("ring c6: wedged worker not parked", "healring/ring.py", 'if self.fixed and r.worker == "wedged":', "if False:", "tests/test_ring.py"),
+    ("ring c7: operator-shell verdict trusted", "healring/ring.py", "prod = [x for x in rows if x.source == PROD]", "prod = list(rows)", "tests/test_ring.py"),
+    ("ring c8: timeout filed as RED", "healring/ring.py", "if reply is None and self.fixed:", "if False:", "tests/test_ring.py"),
+    ("ring c9: RED filed without its cause", "healring/ring.py", 'cause if self.fixed else ""', '""', "tests/test_ring.py"),
+    ("ring c9: lint calls an empty ledger clean", "healring/ring.py", '([] if ledger else ["empty ledger"])', "[]", "tests/test_ring.py"),
 ]
 
 
