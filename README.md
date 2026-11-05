@@ -2,6 +2,8 @@
 
 Proves: self-healing reliability engineering for a local inference cluster. Verify in 60 s with `./run.sh` (or `make proof`).
 
+Where this fits: NIST SP 800-53 Rev. 5 families Contingency Planning; System and Information Integrity (family names only, no control text claimed). Sources in SOURCES.md.
+
 A two-node local inference cluster went down every hour and flapped under load with nobody awake to fix it.
 
 ## Business problem
