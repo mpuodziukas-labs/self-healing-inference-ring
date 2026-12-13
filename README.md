@@ -15,7 +15,7 @@ The buyer question this answers: when the on-call human is asleep, what stops a 
 ## Repro
 
 ```
-python3 -m pip install -r requirements-dev.txt
+python3 -m pip install --require-hashes -r requirements-dev.txt
 make test      # unit tests, offline
 make mutants   # remove each fix in a scratch copy, the tests must go RED
 make regen     # rebuild the tables below from code
