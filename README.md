@@ -1,6 +1,6 @@
 # self-healing-inference-ring
 
-Proves: self-healing reliability engineering for a local inference cluster. Verify with `make test`, or run the whole proof with `make proof`.
+Shows: self-healing reliability engineering for a local inference cluster. Verify with `make test`, or run the whole proof with `make proof`.
 
 Where this fits: NIST SP 800-53 Rev. 5 families Contingency Planning; System and Information Integrity (family names only, no control text claimed). Sources in SOURCES.md.
 
@@ -93,7 +93,7 @@ Random injection, 200 runs per class (random sizes and orders, seed 20261006), c
 
 ## Mutants
 
-Each mutant removes one fix from a scratch copy of the code. The tests for that class must go RED (a hang counts as RED). A control copy of each test file must pass first, so a RED means the fix mattered. `make mutants` fails if any mutant stays alive or any pattern stops matching exactly once. The list below is generated from `mutants.py`; whether each one is caught is what `make mutants` proves.
+Each mutant removes one fix from a scratch copy of the code. The tests for that class must go RED (a hang counts as RED). A control copy of each test file must pass first, so a RED means the fix mattered. `make mutants` fails if any mutant stays alive or any pattern stops matching exactly once. The list below is generated from `mutants.py`; whether each one is caught is what `make mutants` shows.
 
 <!-- regen:mutants -->
 | mutant | tests that must go RED |
