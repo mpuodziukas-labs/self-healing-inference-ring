@@ -12,6 +12,14 @@ Two machines served one local model. Every hour the master process exited, and u
 
 The buyer question this answers: when the on-call human is asleep, what stops a bad message, a duplicate health probe or a batch job from taking the service down, and how do you know the stop still works after the next refactor?
 
+## Quickstart
+
+```sh
+make test
+```
+
+`make selftest` runs the planted-bug check: each planted bug must make the tests fail.
+
 ## Repro
 
 ```
