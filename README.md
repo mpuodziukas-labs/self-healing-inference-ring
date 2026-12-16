@@ -2,15 +2,37 @@
 
 Shows: self-healing reliability engineering for a local inference cluster. Verify with `make test`, or run the whole proof with `make proof`.
 
+<!-- if-then:begin sha=79ba6073 -->
+Shows each healing fix is load-bearing: its failure class fails without the fix.
+
+| if | then | expect |
+|---|---|---|
+| you want to see the failure-class table with and without each fix; no exit 1 demo exists, so this is the evaluator with exit 0 | run `python3 evaluate.py` | exit 0, last lines below |
+
+```text
+| c5_transport_dead | 0/200 | 200/200 |
+| c6_worker_gpu_wedge | 0/200 | 200/200 |
+| c7_interpreter_split_brain | 0/200 | 200/200 |
+| c8_busy_filed_as_red | 0/200 | 200/200 |
+| c9_red_without_cause | 0/200 | 200/200 |
+```
+
+| caught | limit |
+|---|---|
+| four failure classes fail without the fix and pass with it; nine ring classes fail without the fix and pass with it over seeded injections | The poison-message code validates a three-field JSON shape; the probe mutex trusts file timestamps and pids on one machine. |
+
+Exit 0 means these checks passed on this repo's own cases. It does not grade any other result.
+<!-- if-then:end -->
+
 Where this fits: NIST SP 800-53 Rev. 5 families Contingency Planning; System and Information Integrity (family names only, no control text claimed). Sources in SOURCES.md.
 
 A two-node local inference cluster went down every hour and flapped under load with nobody awake to fix it.
 
 ## Business problem
 
-Two machines served one local model. Every hour the master process exited, and under load the cluster dropped a node and re-elected. Nobody was awake, so each outage lasted until a person noticed. Four failure classes caused it. This repo reproduces each one in a few dozen lines of standard-library Python, with no cluster, no model and no network, then shows the fix and a test that goes RED if the fix is removed.
+Two machines served one local model. Every hour the master process exited, and under load the cluster dropped a node and re-elected. Nobody was awake, so each outage lasted until a person noticed. Four failure classes caused it. This repo reproduces each one in a few dozen lines of standard-library Python, with no cluster, no model and no network. It then shows the fix and a test that goes RED if the fix is removed.
 
-The buyer question this answers: when the on-call human is asleep, what stops a bad message, a duplicate health probe or a batch job from taking the service down, and how do you know the stop still works after the next refactor?
+The buyer question this answers: when the on-call human is asleep, what stops a bad message from taking the service down? What stops a duplicate health probe or a batch job? How do you know the stop still works after the next refactor?
 
 ## Quickstart
 
@@ -43,9 +65,9 @@ make proof     # evaluate, tests and mutants in one run
 
 ## Latency, throughput and the reliability objective
 
-This repo measures no request latency and no tokens per second. There is no model and no traffic, so any such figure would be invented. Time in the ring simulation is a fake clock with two constants in `healring/ring.py`: a simulated master restart takes `RESTART_S` = 5 s, and the oracle for class c1 bounds recovery at `RESTART_BOUND_S` = 30 s.
+This repo measures no request latency and no tokens per second. There is no model and no traffic, so any such figure would be invented. Time in the ring simulation is a fake clock with two constants in `healring/ring.py`. A simulated master restart takes `RESTART_S` = 5 s. The oracle for class c1 bounds recovery at `RESTART_BOUND_S` = 30 s.
 
-The reliability objective the oracles encode: the master is back within 30 s of dying, every good message is still processed, and a human is asked at most once per fault. No availability percentage or error-budget burn rate is claimed, because that needs real traffic. What the oracles do enforce about the budget is that an UNKNOWN verdict (class c8) adds nothing to the failure budget or the success streak.
+The reliability objective the oracles encode: the master is back within 30 s of dying. Every good message is still processed. A human is asked at most once per fault. No availability percentage or error-budget burn rate is claimed, because that needs real traffic. What the oracles do enforce about the budget is that an UNKNOWN verdict (class c8) adds nothing to the failure budget or the success streak.
 
 ## The four classes
 
@@ -58,7 +80,7 @@ The reliability objective the oracles encode: the master is back within 30 s of 
 
 ## Nine more classes in the ring simulation
 
-`healring/ring.py` is a small deterministic ring (master, worker, link, placement, a ledger of verdict rows) and a `Healer`. Each class is a scenario with a binary oracle. `Healer(fixed=False)` is the healer as it behaved before the fix; the tests require its oracle to fail and the fixed healer's to pass, and `evaluate.py` injects each class 200 times at random.
+`healring/ring.py` is a small deterministic ring (master, worker, link, placement, a ledger of verdict rows) and a `Healer`. Each class is a scenario with a binary oracle. `Healer(fixed=False)` is the healer as it behaved before the fix. The tests require its oracle to fail and the fixed healer's to pass. `evaluate.py` injects each class 200 times at random.
 
 | Class | Correct response (the oracle) |
 |---|---|
@@ -137,18 +159,18 @@ Each mutant removes one fix from a scratch copy of the code. The tests for that 
 
 ## Honesty Statement
 
-This code is a clean-room reproduction written for this repo. The production fixes ran on a private two-node cluster and are not published here. The failure shapes come from one night of real incidents: the hourly master exit, a probe collision that wrote a false RED, and one master re-election that dropped a runner. The cluster re-placed its runner and served again after about four minutes. That self-heal happened once, and it was done by the cluster's own restart logic, not by the code in this repo. Nothing here has been run against a real cluster, and the numbers above come from the synthetic fixtures and fake clocks in this repo.
+This code is a clean-room reproduction written for this repo. The production fixes ran on a private two-node cluster and are not published here. The failure shapes come from one night of real incidents. They are the hourly master exit, a probe collision that wrote a false RED, and one master re-election that dropped a runner. The cluster re-placed its runner and served again after about four minutes. That self-heal happened once, and it was done by the cluster's own restart logic, not by the code in this repo. Nothing here has been run against a real cluster, and the numbers above come from the synthetic fixtures and fake clocks in this repo.
 
 ## Limitations
 
 1. The poison-message code validates a three-field JSON shape. The real message schema was larger.
 2. The probe mutex trusts file timestamps and process ids on one machine. It does not work across machines or on a network file system.
-3. The heavy-job lock assumes one host. An unreadable pid file is treated as held, so a lock directory created by a crash between `mkdir` and the pid write blocks callers until their wait ends and they exit 75.
+3. The heavy-job lock assumes one host. An unreadable pid file is treated as held. So a lock directory created by a crash between `mkdir` and the pid write blocks callers until their wait ends and they exit 75.
 4. The election detector reads two fixed marker phrases and a fixed 120 s window. It says an election was unexplained. It does not say why it happened.
 5. The link between load and elections is a hypothesis. The load-wait in the heavy-job lock is a mitigation, and this repo does not prove that load causes elections.
 6. The fixtures are three small log files. The tests prove the logic and the boundary cases, not detection quality on real logs.
 7. Thread timing in the collision tests is controlled with an event, so the tests are deterministic, but a real server collides at arbitrary moments.
-8. The ring simulation (`healring/ring.py`) is a model with no GPU, no link and no processes. Its nine oracles say what the correct response is, not that a real ring gives it. The random injection varies sizes and orders, not real timings, so its N/N figures show the oracle is met on every run, not a failure rate.
+8. The ring simulation (`healring/ring.py`) is a model with no GPU, no link and no processes. Its nine oracles say what the correct response is, not that a real ring gives it. The random injection varies sizes and orders, not real timings. So its N/N figures show the oracle is met on every run, not a failure rate.
 9. No latency, throughput or availability figure is measured (see above).
 
 ## Files

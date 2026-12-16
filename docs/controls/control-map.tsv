@@ -1,0 +1,4 @@
+framework	control_id	gate	title
+NIST-800-53r5	CP-10	evaluate	System Recovery and Reconstitution
+NIST-800-53r5	SI-2	ring	Flaw Remediation
+NIST-800-53r5	SA-11	test	Developer Testing and Evaluation

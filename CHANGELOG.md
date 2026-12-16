@@ -12,3 +12,7 @@
 - 2026-10-04 docs: proves line
 - 2026-10-04 feat: self-healing inference ring reproduction, tests, mutants
 - 2026-10-04 feat: initial proof scaffold
+## 2026-12-16
+
+- docs: first-screen if/then block, control map with OSCAL file, plainer README prose
+
